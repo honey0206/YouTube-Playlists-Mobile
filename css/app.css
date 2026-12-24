@@ -538,6 +538,35 @@ h2 {
     }
 }
 
+#pw:fullscreen,
+#pw:-webkit-full-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483647;
+    display: grid;
+    place-items: center;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    aspect-ratio: auto;
+    margin: 0;
+    overflow: hidden;
+    background: #000
+}
+
+#pw iframe:fullscreen,
+#pw iframe:-webkit-full-screen {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0
+}
+
 .empty {
     text-align: center;
     padding: 40px 16px;
