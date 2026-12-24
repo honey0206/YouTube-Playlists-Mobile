@@ -2,7 +2,7 @@ import*as D from'./db.js';import*as Y from'./api.js';
 const $=s=>document.querySelector(s),V=$('#view'),L=$('#layer'),NAV=$('#nav'),PW=$('#pw');
 const NAV_PILL=document.createElement('span');NAV_PILL.className='nav-pill';NAV_PILL.setAttribute('aria-hidden','true');NAV.append(NAV_PILL);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let P=[],I=[],M={},pref={apiKey:'',auto:true},player,cur=null,loaded=null,ready,loading=true,bk;
+let P=[],I=[],M={},pref={apiKey:'',auto:true},player,playerReady=false,playerReadyPromise,youtubeApiPromise,activeVideo=null,requestedVideoKey=null,loadRequest=0,loading=true,bk;
 const SL={todo:'Not started',progress:'In progress',done:'Completed'};
 const NAV_SPRING={mass:1,stiffness:300,damping:27.7},NAV_STEP=1/120;
 const navPill={x:0,y:0,w:0,vX:0,vW:0,targetX:0,targetW:0,baseW:0,direction:1,ready:false};
@@ -53,18 +53,19 @@ function render(){const[,a,b,c]=location.hash.split('/'),r=a||'home',w=r==='watc
 NAV.querySelectorAll('button').forEach(b=>{if(navResizeObserver)navResizeObserver.unobserve(b);b.remove()});
 NAV.insertAdjacentHTML('beforeend',[['home','⌂','Home'],['playlists','☰','Playlists'],['progress','✓','Progress'],['settings','⚙','Settings']].map(([k,i,t])=>`<button class="${k===r||(r==='pl'&&k==='playlists')?'on':''}" data-act="go" data-to="#/${k}"><b>${i}</b>${t}</button>`).join(''));
 positionNavPill();
-if(!w&&player?.pauseVideo)try{player.pauseVideo()}catch(e){}
+if(!w){loadRequest++;activeVideo=null;requestedVideoKey=null;if(playerReady&&player?.stopVideo)player.stopVideo()}
 V.innerHTML=loading?sk():r==='pl'?scr.detail(b):w?scr.watch(b,c):(scr[r]||scr.home)();
 const slot=V.querySelector('.player-slot');if(slot)slot.append(PW);
 if(w&&!loading)startPlayer(b,c);if(!document.activeElement?.matches('input'))scrollTo(0,0)}
-async function startPlayer(p,v){cur={pid:p,vid:v};M.last={key:'last',pid:p,vid:v};M['last:'+p]={key:'last:'+p,vid:v};D.put('meta',M.last);D.put('meta',M['last:'+p]);
-const x=I.find(i=>i.k===p+'|'+v);if(x){x.updated=Date.now();D.put('items',x)}
-if(loaded===v)return;loaded=v;
-try{await(ready||(ready=new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=no;document.head.append(s)})))}catch(e){ready=null;loaded=null;$('#wn').innerHTML='<p class="empty err">Playback needs an internet connection.</p>';return}
-if(player?.loadVideoById)return player.loadVideoById(v);
-player=new YT.Player('yt',{videoId:v,playerVars:{playsinline:1,rel:0},events:{onStateChange:e=>{if(!cur)return;const x=I.find(i=>i.k===cur.pid+'|'+cur.vid);if(e.data===1&&x?.status==='todo')mark(cur.pid,cur.vid,'progress');if(e.data===0){mark(cur.pid,cur.vid,'done');step(1)}}}})}
+function playerStateChanged(e){const selection=activeVideo;if(!selection||!isWatchRoute(selection))return;const videoId=e.target?.getVideoData?.()?.video_id;if(videoId!==selection.youtubeVideoId)return;const x=I.find(i=>i.k===selection.applicationVideoId);if(e.data===1&&x?.status==='todo')mark(selection.playlistId,selection.videoId,'progress');if(e.data===0){mark(selection.playlistId,selection.videoId,'done');step(1)}}
+function isWatchRoute(selection){const[,r,p,v]=location.hash.split('/');return r==='watch'&&p===selection.playlistId&&v===selection.videoId}
+function loadYouTubeAPI(){if(window.YT?.Player)return Promise.resolve();if(youtubeApiPromise)return youtubeApiPromise;youtubeApiPromise=new Promise((resolve,reject)=>{window.onYouTubeIframeAPIReady=resolve;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{youtubeApiPromise=null;reject(new Error('YouTube player API failed to load'))};document.head.append(s)});return youtubeApiPromise}
+function ensurePlayer(){if(playerReadyPromise)return playerReadyPromise;playerReadyPromise=new Promise((resolve,reject)=>{try{player=new YT.Player('yt',{playerVars:{playsinline:1,rel:0},events:{onReady:e=>{player=e.target;playerReady=true;resolve(player)},onStateChange:playerStateChanged}})}catch(e){playerReadyPromise=null;reject(e)}});return playerReadyPromise}
+async function startPlayer(p,v){const x=I.find(i=>i.k===p+'|'+v);if(!x){loadRequest++;activeVideo=null;requestedVideoKey=null;if(playerReady&&player?.stopVideo)player.stopVideo();return}const selection={playlistId:p,applicationVideoId:x.k,videoId:x.vid,youtubeVideoId:x.vid,title:x.title};if(activeVideo?.applicationVideoId===selection.applicationVideoId&&requestedVideoKey===selection.applicationVideoId){activeVideo.title=x.title;return}activeVideo=selection;requestedVideoKey=selection.applicationVideoId;const request=++loadRequest;
+M.last={key:'last',pid:p,vid:v};M['last:'+p]={key:'last:'+p,vid:v};D.put('meta',M.last);D.put('meta',M['last:'+p]);x.updated=Date.now();D.put('items',x);
+try{await loadYouTubeAPI();if(request!==loadRequest||activeVideo!==selection||!isWatchRoute(selection))return;await ensurePlayer();if(request!==loadRequest||activeVideo!==selection||!isWatchRoute(selection))return;player.loadVideoById(selection.youtubeVideoId)}catch(e){if(request!==loadRequest||activeVideo!==selection)return;requestedVideoKey=null;const wn=$('#wn');if(wn)wn.innerHTML='<p class="empty err">Playback needs an internet connection.</p>'}}
 async function mark(p,v,s){const x=I.find(i=>i.k===p+'|'+v);if(!x)return;x.status=s;x.updated=Date.now();await D.put('items',x);render()}
-const step=d=>{const a=items(cur.pid),n=a.findIndex(i=>i.vid===cur.vid)+d;if(a[n])location.hash=`#/watch/${cur.pid}/${a[n].vid}`};
+const step=d=>{if(!activeVideo)return;const a=items(activeVideo.playlistId),n=a.findIndex(i=>i.k===activeVideo.applicationVideoId)+d;if(a[n])location.hash=`#/watch/${activeVideo.playlistId}/${a[n].vid}`};
 async function syncAll(){if(!pref.apiKey||!navigator.onLine)return;for(const p of P.filter(p=>p.type==='imported'))await Y.sync(p,pref.apiKey);await load();if(!L.firstChild&&!/watch/.test(location.hash)&&!document.activeElement?.matches('input'))render()}
 const sv=()=>D.put('meta',{key:'prefs',apiKey:pref.apiKey,auto:pref.auto});
 const A={go:(p,v,b)=>location.hash=b.dataset.to,back:()=>history.back(),close,
