@@ -444,6 +444,111 @@ h2 {
     flex: 1
 }
 
+.ctx-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: transparent
+}
+
+.ctx-menu {
+    position: fixed;
+    z-index: 22;
+    width: min(248px, calc(100vw - 16px));
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    padding: 6px;
+    background: var(--s1);
+    color: var(--on);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    corner-shape: var(--corner);
+    box-shadow: var(--sh);
+    animation: fade .12s ease-out
+}
+
+.ctx-menu.mobile {
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + var(--sb));
+    width: auto;
+    max-width: 360px;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    margin-inline: auto
+}
+
+.ctx-title {
+    overflow-wrap: anywhere;
+    padding: 7px 10px 5px;
+    color: var(--mute);
+    font-size: 12px;
+    font-weight: 600
+}
+
+.ctx-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: var(--r-sm);
+    corner-shape: var(--corner);
+    background: transparent;
+    color: var(--on);
+    font: inherit;
+    text-align: left;
+    cursor: pointer
+}
+
+.ctx-item:hover,
+.ctx-item:focus-visible {
+    background: var(--s2);
+    outline: none
+}
+
+.ctx-item:active {
+    background: var(--s2);
+    transform: scale(.99)
+}
+
+.ctx-icon {
+    flex: none;
+    width: 20px;
+    color: var(--mute);
+    font-size: 15px;
+    text-align: center
+}
+
+.ctx-item.pinned,
+.ctx-item.pinned .ctx-icon,
+.ctx-item.delete,
+.ctx-item.delete .ctx-icon {
+    color: var(--acc)
+}
+
+.ctx-item.pinned,
+.ctx-item.delete {
+    font-weight: 600
+}
+
+.ctx-separator {
+    height: 1px;
+    margin: 5px 8px;
+    background: var(--line)
+}
+
+@media(hover:none) and (pointer:coarse) {
+    .card.pl {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none
+    }
+}
+
 .toast {
     --r: var(--r-sm);
     position: fixed;
