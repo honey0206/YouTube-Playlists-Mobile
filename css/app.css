@@ -190,6 +190,14 @@ h2 {
     width: 72px
 }
 
+.pin-indicator {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    color: var(--acc);
+    fill: currentColor
+}
+
 .bar {
     --r: var(--r-xs);
     height: 8px;
